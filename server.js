@@ -114,11 +114,7 @@ async function textGen(body, deadline) {
     const gc = { maxOutputTokens: 1024 };
     if (lvl) gc.thinkingConfig = { thinkingLevel: lvl };
     try {
-      return await gem(TEXT_MODEL, {
-        ...body,
-        tools: [{ googleSearch: {} }],
-        generationConfig: gc
-      }, deadline, 'text');
+      return await gem(TEXT_MODEL, { ...body, generationConfig: gc }, deadline, 'text');
     } catch (e) {
       if (e.status === 400 && /think/i.test(e.message) && thinkIdx < THINK.length - 1) { thinkIdx++; continue; }
       throw e;
