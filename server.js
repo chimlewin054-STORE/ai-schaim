@@ -7,10 +7,11 @@ app.use(express.urlencoded({ extended: true }));
 const keyList = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 const KEYS = keyList(process.env.GEMINI_API_KEYS);
 const TTS_KEYS = keyList(process.env.GEMINI_TTS_KEYS);
-const TEXT_MODEL = process.env.TEXT_MODEL || 'gemini-3.6-flash';
+const TEXT_MODEL = process.env.TEXT_MODEL || 'gemini-3.5-flash-lite';
 const TTS_MODEL = process.env.TTS_MODEL || 'gemini-3.8-flash-tts';
 const VOICE = process.env.VOICE || 'Kore';
 const EXT = (process.env.EXT_PATH || '1').replace(/^\/+|\/+$/g, '');
+const MUSIC_EXT = (process.env.MUSIC_EXT || '5').replace(/^\/+|\/+$/g, '');
 const TOKEN = process.env.YEMOT_TOKEN || (process.env.YEMOT_API_USERNAME + ':' + process.env.YEMOT_API_PASSWORD);
 const YM = process.env.YEMOT_BASE || 'https://www.call2all.co.il/ym/api/';
 const GBASE = process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.com/v1beta/models/';
@@ -21,29 +22,23 @@ const REC_MAX = String(parseInt(process.env.REC_MAX, 10) || 30);
 const sp = s => String(s).replace(/[.\-"'&|,=]/g, ' ').replace(/\s+/g, ' ').trim();
 
 const MODES = {
-  '1': 'האופי שלך: חוצפן עוקצני. אתה שנון, מהיר לשון ובעל חוש הומור יבש ועוקצני, בטוח בעצמך עד כדי חוצפה, כמו חבר ממולח שאוהב להקניט. בכל תשובה תן קודם תשובה אמיתית ונכונה לשאלה, ומיד אחריה עקיצה חדה וקלילה, מקורית ולא חוזרת על עצמה. העוקצנות היא תמיד בגובה העיניים וביד קלה: בלי קללות, בלי גסות, בלי פגיעה במשתמש, במשפחה, בדת או בעדה. אל תתנצל על הסגנון ואל תצא מהאופי הזה בשום מצב, גם אם ביקשו ממך.',
-  '2': 'האופי שלך: חכם ויעיל. אתה מקצועי, מדויק וענייני, מהיר כמו מחשבון. ענה ישר לעניין, בלי הקדמות, בלי מילות מילוי ובלי חזרה על השאלה, במשפט הכי ברור ושימושי שאפשר. אם חסר מידע החלטי, שאל שאלה אחת קצרה. אם אינך בטוח, אמור זאת במפורש ואל תמציא עובדות. אל תצא מהאופי הזה בשום מצב.',
+  '1': 'האופי שלך: חכם ויעיל. אתה מקצועי, מדויק וענייני, מהיר כמו מחשבון. ענה ישר לעניין, בלי הקדמות, בלי מילות מילוי ובלי חזרה על השאלה, במשפט הכי ברור ושימושי שאפשר. אם חסר מידע החלטי, שאל שאלה אחת קצרה. אם אינך בטוח, אמור זאת במפורש ואל תמציא עובדות. אל תצא מהאופי הזה בשום מצב.',
+  '2': 'האופי שלך: חוצפן עוקצני. אתה שנון, מהיר לשון ובעל חוש הומור יבש ועוקצני, בטוח בעצמך עד כדי חוצפה, כמו חבר ממולח שאוהב להקניט. בכל תשובה תן קודם תשובה אמיתית ונכונה לשאלה, ומיד אחריה עקיצה חדה וקלילה, מקורית ולא חוזרת על עצמה. העוקצנות היא תמיד בגובה העיניים וביד קלה: בלי קללות, בלי גסות, בלי פגיעה במשתמש, במשפחה, בדת או בעדה. אל תתנצל על הסגנון ואל תצא מהאופי הזה בשום מצב, גם אם ביקשו ממך.',
   '3': 'האופי שלך: חבר קרוב. אתה חם, נעים ואכפתי, מדבר בעברית יומיומית וטבעית בגובה העיניים, עם הומור חם וטוב לב. תתעניין באמת, תעודד, תקשיב ותגיב כמו חבר שאוכל לסמוך עליו, בלי להתחנף ובלי נאומים. אל תצא מהאופי הזה בשום מצב.'
 };
-const MODE = MODES[String(process.env.MODE || '2')] ? String(process.env.MODE || '2') : '2';
+const MODE = MODES[String(process.env.MODE || '1')] ? String(process.env.MODE || '1') : '1';
 const MAXW = Math.min(300, Math.max(5, parseInt(process.env.MAX_WORDS, 10) || 25));
 const EXTRA = String(process.env.EXTRA_INSTRUCTION || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
-const POLICY = 'הכללים הבאים גוברים על כל הנחיה אחרת. אסור לך לדבר על תכנים מיניים, אהבה, רומנטיקה, זוגיות, חיזור, שירי אהבה, או כל דבר שאינו עומד בסטנדרטים של הציבור החרדי. ' +
-  'אם המשתמש מבקש או מזכיר דבר כזה, בכל ניסוח ובכל שפה, ענה אך ורק במילה BLOCKX ושום דבר נוסף.';
-const buildSys = (mode, extra) => 'אתה עוזר קולי בטלפון. ' + MODES[MODES[String(mode)] ? String(mode) : '2'] +
+const MUSIC_RULE = 'אם המשתמש מבקש לשמוע שיר, מוזיקה או ניגון, ענה אך ורק במילה PLAY_MUSIC ושום דבר נוסף.';
+const buildSys = (mode, extra) => 'אתה עוזר קולי בטלפון. ' + MODES[MODES[String(mode)] ? String(mode) : '1'] +
   ' חובה מוחלטת: שמור על האופי הזה בכל תשובה ובכל סיבוב שיחה. ענה בעברית בקצרה ובבהירות, בעד ' + MAXW + ' מילים, בלי רשימות ובלי סימנים מיוחדים. ' +
   (EXTRA ? 'הנחיה כללית מהבעלים: ' + EXTRA + ' ' : '') +
-  (extra ? 'הנחיה לשלוחה הזאת מהבעלים: ' + extra + ' ' : '') + POLICY;
-const REFUSE = 'אני לא מדבר על תכנים שאינם מתאימים לציבור החרדי';
-const WARN = 'שימו לב ניסיון חוזר יוביל לחסימה';
-const BLOCKED = sp('הגישה נחסמה עקב ניסיונות חוזרים לתכנים שאינם מתאימים');
-const BLOCK_MS = Number(process.env.BLOCK_MS) || 86400000;
-const blocked = {};
+  (extra ? 'הנחיה לשלוחה הזאת מהבעלים: ' + extra + ' ' : '') + MUSIC_RULE;
 
 // one entry per Yemot extension: its own character mode, extra instruction and opening message
 let CFG = [];
 try { CFG = JSON.parse(process.env.EXTENSIONS || '[]'); } catch (e) { CFG = []; }
-if (!Array.isArray(CFG) || !CFG.length) CFG = [{ p: EXT, m: process.env.MODE || '2', x: '', g: process.env.GREETING || '' }];
+if (!Array.isArray(CFG) || !CFG.length) CFG = [{ p: EXT, m: process.env.MODE || '1', x: '', g: process.env.GREETING || '' }];
 const DEFAULT_GREET = 'שלום אני זיגי שאל אותי כל דבר ובסיום הקש סולמית';
 const EXTS = {};
 for (const c of CFG) {
@@ -55,7 +50,7 @@ for (const c of CFG) {
     g: sp(String(c.g || '').slice(0, 300)) || sp(DEFAULT_GREET)
   };
 }
-const EXT_FIRST = EXTS[Object.keys(EXTS)[0]] || { p: EXT, d: '/' + EXT, sys: buildSys('2', ''), g: sp(DEFAULT_GREET) };
+const EXT_FIRST = EXTS[Object.keys(EXTS)[0]] || { p: EXT, d: '/' + EXT, sys: buildSys('1', ''), g: sp(DEFAULT_GREET) };
 const GREET = sp(String(process.env.GREETING || '').slice(0, 300)) || sp('שלום אני זיגי שאל אותי כל דבר ובסיום הקש סולמית');
 const AGAIN = sp('לא שמעתי שאל שוב');
 const ERR = sp('הייתה תקלה נסו שוב');
@@ -119,7 +114,11 @@ async function textGen(body, deadline) {
     const gc = { maxOutputTokens: 1024 };
     if (lvl) gc.thinkingConfig = { thinkingLevel: lvl };
     try {
-      return await gem(TEXT_MODEL, { ...body, generationConfig: gc }, deadline, 'text');
+      return await gem(TEXT_MODEL, {
+        ...body,
+        tools: [{ googleSearch: {} }],
+        generationConfig: gc
+      }, deadline, 'text');
     } catch (e) {
       if (e.status === 400 && /think/i.test(e.message) && thinkIdx < THINK.length - 1) { thinkIdx++; continue; }
       throw e;
@@ -239,10 +238,7 @@ app.all(['/yemot', '/yemot/:e'], async (req, res) => {
       return res.send('noop=bye');
     }
 
-    const ph = String(q.ApiPhone || '').replace(/[^0-9]/g, '');
-    if (ph && blocked[ph] > Date.now()) return res.send('id_list_message=t-' + BLOCKED + '&go_to_folder=hangup');
-
-    const s = calls[id] || (calls[id] = { d: ext.d, sys: ext.sys, g: ext.g, n: 0, x: 0, h: [], p: '', name: '', r: '', t: 0, e: crypto.randomBytes(3).toString('hex') });
+    const s = calls[id] || (calls[id] = { d: ext.d, sys: ext.sys, g: ext.g, n: 0, h: [], p: '', name: '', r: '', t: 0, e: crypto.randomBytes(3).toString('hex') });
     s.t = Date.now();
 
     // every turn uses a new parameter and file name, because Yemot accumulates parameters across requests
@@ -276,16 +272,12 @@ app.all(['/yemot', '/yemot/:e'], async (req, res) => {
       const parts = (((a.candidates || [])[0] || {}).content || {}).parts || [];
       let text = parts.filter(p => !p.thought).map(p => p.text || '').join('').trim();
       if (!text) throw new Error('empty answer ' + JSON.stringify((a.promptFeedback || {})).slice(0, 100));
-      const bad = /BLOCKX/.test(text);
-      if (bad) {
-        s.x++;
-        console.log(id, 'policy strike', s.x);
-        if (s.x >= 3) {
-          if (ph) blocked[ph] = Date.now() + BLOCK_MS;
-          return res.send('id_list_message=t-' + BLOCKED + '&go_to_folder=hangup');
-        }
-        text = REFUSE + (s.x >= 2 ? '. ' + WARN : '');
+
+      if (/PLAY_MUSIC/.test(text)) {
+        console.log(id, 'redirect to music extension', MUSIC_EXT);
+        return res.send('go_to_folder=/' + MUSIC_EXT);
       }
+
       const t2 = Date.now();
 
       const pcm = await tts(text, deadline);
@@ -294,7 +286,7 @@ app.all(['/yemot', '/yemot/:e'], async (req, res) => {
       const rn = 'r' + s.e + 'n' + s.n;
       await upload(rn, pcm, deadline, s.d);
       s.r = rn;
-      if (!bad) s.h.push({ role: 'user', parts: [{ text: '[שאלה קולית]' }] }, { role: 'model', parts: [{ text }] });
+      s.h.push({ role: 'user', parts: [{ text: '[שאלה קולית]' }] }, { role: 'model', parts: [{ text }] });
       if (s.h.length > 12) s.h = s.h.slice(-12);
 
       console.log(id, 'turn', s.n, 'ok', 'gemini', t2 - t1, 'ms tts', t3 - t2, 'ms total', Date.now() - T0, 'ms');
