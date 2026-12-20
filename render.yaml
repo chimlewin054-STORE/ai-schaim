@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: ai-schaim
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: EXT_PATH
+        value: "1"
+      - key: TEXT_MODEL
+        value: "gemini-2.5-flash"
+      - key: TTS_MODEL
+        value: "gemini-2.5-flash-preview-tts"
+      - key: EXTENSIONS
+        value: "[{\"p\":\"1\",\"m\":\"2\",\"g\":\"שלום אני ניאו אני המומחה שלכם אפשר לשאול אותי דברים אחרי הצליל ואז שאתם מסימים תקישו סולמית\",\"x\":\"\"},{\"p\":\"2\",\"m\":\"2\",\"g\":\"שלום אני זיגי שאל אותי כל דבר ובסיום הקש סולמית\",\"x\":\"\"}]"
+      - key: MAX_WORDS
+        value: "50"
+      - key: EXTRA_INSTRUCTION
+        value: "אתה עוזר קולי חכם, חד וזורם בקו טלפון מסונן. דבר בעברית טבעית, בגובה העיניים ובקצב נעים, כמו חבר שמבין עניין — בלי רשמיות יבשה ובלי חפירות. תגיע ישר לעניין במשפטים קצרים וברורים שקל לעקוב אחריהם בהאזנה, בלי סימני עיצוב, כוכביות, אימוג'ים או רשימות ממוספרות. אם שואלים על נושאים טכניים, תכנות, גאדג'טים או מוזיקה — תן תשובות פרקטיות, חדות ומדויקות. ותדע דברים על תכנות אפלקציות נגנים"
+      - key: GEMINI_API_KEYS
+        sync: false
+      - key: GEMINI_TTS_KEYS
+        sync: false
+      - key: YEMOT_TOKEN
+        sync: false
